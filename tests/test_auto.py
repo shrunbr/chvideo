@@ -267,3 +267,49 @@ def test_too_low_res_video_falls_back_to_next_search_result(monkeypatch, tmp_pat
     args = argparse.Namespace(max_height=1080, min_height=720, refresh=False)
     assert batch._sync_with_alternatives(job, first_download, None, args, tmp_path).name == "second.mkv"
     assert job.meta is second
+
+
+@pytest.mark.parametrize("source, key", [
+    ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+    ("https://www.youtube.com/watch?list=PL1&v=dQw4w9WgXcQ&t=5", "dQw4w9WgXcQ"),
+    ("https://youtu.be/dQw4w9WgXcQ?si=abc", "dQw4w9WgXcQ"),
+    ("https://www.youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+    ("dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+    (" dQw4w9WgXcQ ", "dQw4w9WgXcQ"),
+    ("https://vimeo.com/12345", "https://vimeo.com/12345"),
+])
+def test_video_key_matches_the_ways_a_youtube_video_is_written(source, key):
+    from chvideo.download import video_key
+
+    assert video_key(source) == key
+
+
+def test_skip_video_leaves_those_videos_out_so_the_next_best_is_picked(monkeypatch):
+    from chvideo import auto
+
+    official = VideoMeta("https://www.youtube.com/watch?v=AAAAAAAAAAA", "Bad Wolves - Officer Down (Official Video)",
+                         "Bad Wolves", duration=200, verified=True)
+    other = VideoMeta("https://www.youtube.com/watch?v=BBBBBBBBBBB", "Bad Wolves - Officer Down (Official Music Video)",
+                      "Bad Wolves", duration=200, verified=True)
+    monkeypatch.setattr(auto, "resolve_source", lambda q: [official, other])
+
+    picks, _, _ = auto.find_videos(WOLVES, auto.parse_args(["lib"]))
+    assert picks[0] is official
+
+    picks, _, _ = auto.find_videos(WOLVES, auto.parse_args(["lib", "--skip-video", "https://youtu.be/AAAAAAAAAAA"]))
+    assert picks == [other]
+
+    picks, why, final = auto.find_videos(
+        WOLVES, auto.parse_args(["lib", "--skip-video", "AAAAAAAAAAA", "--skip-video", "BBBBBBBBBBB"]))
+    assert picks == []
+    assert "skipped with --skip-video x2" in why
+    assert final  # nothing else to find: blocking is offered as for any song without a video
+
+
+def test_summary_names_the_video_each_song_got(capsys):
+    job = batch.Job(VideoMeta("https://www.youtube.com/watch?v=AAAAAAAAAAA", "Song (Official Video)"),
+                    status="ok", installed=["Artist - Song  (offset +120 ms)"])
+    failed = batch.Job(VideoMeta("ytsearch1:x", "Other"), status="fail", detail="no music video found")
+    batch._summary([job, failed], 60)
+    out = capsys.readouterr().out
+    assert "  OK    Artist - Song  (offset +120 ms)\n        from https://www.youtube.com/watch?v=AAAAAAAAAAA\n" in out
