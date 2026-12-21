@@ -333,6 +333,9 @@ def _summary(jobs: list[Job], elapsed: float) -> None:
     for j in ok:
         for target in j.installed:
             print(f"  OK    {target}")
+        if j.installed:
+            # Which video it is, so a wrong one can be passed to `chvideo auto --skip-video` next time.
+            print(f"        from {j.meta.source}")
     for j in skipped:
         print(f"  SKIP  {j.meta.label}: {j.detail}")
     for j in failed:

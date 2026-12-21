@@ -25,7 +25,7 @@ from pathlib import Path
 from . import align as A
 from .batch import Job, _short, add_batch_options, execute
 from .cookies import CookieError
-from .download import DownloadError, RateLimited, VideoMeta, resolve_source
+from .download import DownloadError, RateLimited, VideoMeta, resolve_source, video_key
 from .library import (
     LibrarySong, chart_version, judge_video, normalize, rank_videos, scan_library, strip_annotations, trusted_uploader,
 )
@@ -67,6 +67,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--block-failed", action="store_true",
                    help=f"Add songs no video could be found for to {BLOCKLIST} without asking")
     p.add_argument("--retry-blocked", action="store_true", help=f"Also try the songs listed in {BLOCKLIST}")
+    p.add_argument("--skip-video", action="append", default=[], metavar="URL_OR_ID",
+                   help="Leave this video out of the search results (a YouTube link or id; repeatable), e.g. to "
+                   "find another for a song whose video turned out wrong (delete that video first)")
     add_batch_options(p)
     add_render_options(p)
     args = p.parse_args(argv)
@@ -111,6 +114,12 @@ def find_videos(song: LibrarySong, args: argparse.Namespace) -> tuple[list[Video
     results = resolve_source(f"ytsearch{SEARCH_RESULTS}:{search_query(song)}")
     picks: list[VideoMeta] = []
     reasons: Counter[str] = Counter()
+    skip = {video_key(s) for s in getattr(args, "skip_video", None) or []}
+    if skip:
+        kept = [r for r in results if video_key(r.source) not in skip]
+        if len(kept) < len(results):
+            reasons["skipped with --skip-video"] += len(results) - len(kept)
+        results = kept
     unchecked = 0
     for meta in rank_videos(bare, results, args.min_score)[:MAX_CHECKS]:
         if not (args.allow_unofficial or trusted_uploader(bare, meta)):

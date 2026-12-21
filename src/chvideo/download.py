@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -139,6 +140,19 @@ def resolve_source(source: str) -> list[VideoMeta]:
             out.append(_meta(url, e))
         return out
     return [_meta(info.get("webpage_url") or source, info)]
+
+
+_YOUTUBE_ID = re.compile(r"(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})")
+
+
+def video_key(source: str) -> str:
+    """What identifies a video when comparing sources: its YouTube id when it has one, so a watch link, a
+    youtu.be link and the bare id all match; anything else as given."""
+    s = source.strip()
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", s):
+        return s
+    m = _YOUTUBE_ID.search(s)
+    return m.group(1) if m else s
 
 
 def _meta(url: str, info: dict) -> VideoMeta:

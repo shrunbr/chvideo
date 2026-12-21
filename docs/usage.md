@@ -216,6 +216,15 @@ For older songs whose label never uploaded the video, fan re-uploads are often t
 `--allow-unofficial` accepts uploads that don't look official. Lyric videos, covers,
 playthroughs and the rest of step 2 are still left out.
 
+If a song got the wrong video (a different edit, or one that doesn't line up), delete that
+video and search again with `--skip-video`, which leaves it out of the results. It takes a
+YouTube link or the video's 11-character ID and can be given more than once. The summary names
+the video each song got, so you can copy it from there:
+
+```bash
+chvideo auto '/path/to/Songs/Bad Wolves - Officer Down' --skip-video https://youtu.be/dQw4w9WgXcQ
+```
+
 Start small to see how the picks look before running it on everything:
 
 ```bash
@@ -384,6 +393,7 @@ they're loaded instead.
 | `--tries N` | `3` | Search results to try per song before giving up |
 | `--min-score N` | `80` | Minimum title-match score (0–100) for a search result |
 | `--allow-unofficial` | | Also accept uploads that don't look official (fan re-uploads); covers, lyric videos etc. are still left out |
+| `--skip-video URL_OR_ID` | | Never pick this video (a link or its YouTube ID); repeat it to skip several |
 | `--block-failed` | | Block songs no video could be found for without asking (see [Blocking](#blocking-songs-that-have-no-video)) |
 | `--retry-blocked` | | Also try the songs listed in `chvideo-blocked.txt` |
 | `--plan`, `-y`, `--preview`, `--parallel-downloads N` | | As for `chvideo batch` |
